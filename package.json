@@ -1,0 +1,22 @@
+{
+  "name": "whistle.mocksave",
+  "version": "1.0.0",
+  "description": "",
+  "whistleConfig": {
+    "noOption": true
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.11",
+    "lack": "^1.4.0",
+    "typescript": "^4.9.5"
+  },
+  "scripts": {
+    "ts:watch": "tsc -w",
+    "ts:build": "tsc",
+    "lack:watch": "lack watch",
+    "dev": "tsc -w"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  }
+}
