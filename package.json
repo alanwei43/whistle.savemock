@@ -5,6 +5,15 @@
   "whistleConfig": {
     "noOption": true
   },
+  "keywords": [
+    "whistle",
+    "proxy",
+    "ssi"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alanwei43/whistle.savemock"
+  },
   "devDependencies": {
     "@types/node": "^20.19.11",
     "lack": "^1.4.0",
