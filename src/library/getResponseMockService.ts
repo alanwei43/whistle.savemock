@@ -3,10 +3,15 @@ import path from "path";
 import { hashText } from "./hashText"
 import { ResponseSaveConfig } from "./parseResponseSaveConfig"
 import { mkdirSync } from "./utils";
+import { fileExists } from "./fileExists";
 
 type MockService = {
   save: (data: MockSaveResponse) => Promise<{ key: string, location: string }>
-  read: (key: MockSaveResponse["request"]) => Promise<MockSaveResponse | null>
+  read: (key: MockSaveResponse["request"]) => Promise<{
+    statusCode: number,
+    responseHeaders: Record<string, string>,
+    responseBody: Buffer,
+  } | null>
 }
 
 export type MockSaveResponse = {
@@ -55,7 +60,33 @@ export function getResponseMockService(config: ResponseSaveConfig): MockService 
       }
     },
     read: async (request) => {
-      return null;
+      const { directory, fileName } = getMetaFileInfo(config.directory, config.mode, request);
+      const metaFilePath = path.join(directory, fileName);
+      const metaFileExist = await fileExists(metaFilePath);
+      if (!metaFileExist) {
+        return null;
+      }
+
+      const fileContent = JSON.parse(await fs.readFile(metaFilePath, { encoding: "utf-8" })) as {
+        resStatus: number
+        resHeaders: Record<string, string>
+        resBody: string
+      };
+      const responseFileExist = await fileExists(fileContent.resBody);
+      if (!responseFileExist) {
+        return null;
+      }
+      const responseBody = await fs.readFile(fileContent.resBody);
+
+      delete fileContent.resHeaders["content-length"];
+      delete fileContent.resHeaders["connection"];
+      fileContent.resHeaders["x-save-mock-mock"] = metaFilePath; // "1";
+
+      return {
+        statusCode: fileContent.resStatus,
+        responseHeaders: fileContent.resHeaders,
+        responseBody: responseBody,
+      };
     }
   };
   return mockService;
@@ -64,9 +95,6 @@ export function getResponseMockService(config: ResponseSaveConfig): MockService 
 function getMetaFileInfo(baseDir: string, mode: "hash" | "path", request: MockSaveResponse["request"]) {
   if (mode === "hash") {
     const requestKey: string[] = [request.method || "GET", request.fullUrl];
-    if (request.body) {
-      requestKey.push(request.body);
-    }
     const id = hashText(requestKey.join(":"));
     return {
       directory: baseDir,

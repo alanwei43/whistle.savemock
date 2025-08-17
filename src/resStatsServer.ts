@@ -7,9 +7,16 @@ import { getResponseMockService, MockSaveResponse } from "./library/getResponseM
 export default (server: Whistle.PluginServer, options: Whistle.PluginOptions) => {
   server.on('request', (req: Whistle.PluginRequest) => {
     const { originalReq, originalRes } = req;
+    const isFromMock = !!originalReq.headers["x-save-mock-mock"];
+    if (isFromMock) {
+      return;
+    }
     const rules = (originalReq.ruleValue || '').trim();
     const config = parseResponseSaveConfig(rules);
-    if (!config || config.operator !== "save") {
+    if (!config) {
+      return;
+    }
+    if (config.operator && config.operator !== "save") {
       return;
     }
     if (!config.directory) {
