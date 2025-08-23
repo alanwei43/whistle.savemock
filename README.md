@@ -14,20 +14,22 @@ npm install whistle.savemock
 
 ````bash
 # 简写配置
-https://blog.alanwei.com savemock:///data/mock/whistle
+https://blog.alanwei.com savemock://D:\temporary\mock\whistle\t2
 
 # 以上简写配置对应的完整配置如下
 https://blog.alanwei.com/ savemock://{mock.json}
 ```mock.json
 {
   "mode": "auto",
-  "directory": "/data/mock/whistle",
+  "directory": "D:\\temporary\\mock\\whistle\\t2",
   "types": ["json"],
   "storage": "hash",
   "responseHeaders": "^(access-|x-)|^(cache-control|content-type)$"
 }
 ```
 ````
+
+> 注意，对于Windows系统，简写模式下，目录路径不需要双斜线，但是完整配置（JSON格式）时需要使用双斜线。
 
 ### 仅抓取或仅Mock数据
 
