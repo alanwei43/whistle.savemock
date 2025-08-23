@@ -1,20 +1,16 @@
 import { getResponseMockService } from "./library/getResponseMockService";
 import { parseResponseSaveConfig } from "./library/parseResponseSaveConfig";
+import { HEADER_SAVE_MOCK_FILE } from "./library/utils";
 
 export default (server: Whistle.PluginServer, options: Whistle.PluginOptions) => {
-  // handle http request
   server.on('request', (req: Whistle.PluginServerRequest, res: Whistle.PluginServerResponse) => {
-    // do something
     const ruleValue = req.originalReq.ruleValue;
     const config = parseResponseSaveConfig(ruleValue);
-    if (!config || !config.directory) {
+    if (!config || config.mode === "save") {
       req.passThrough();
       return;
     }
-    if (config.operator && config.operator !== "mock") {
-      req.passThrough();
-      return;
-    }
+
     const mockService = getResponseMockService(config);
     mockService.read({
       method: req.originalReq.method || "GET",
@@ -23,9 +19,13 @@ export default (server: Whistle.PluginServer, options: Whistle.PluginOptions) =>
       body: null,
     }).then((response) => {
       if (response) {
-        // req.headers["x-save-mock-response"] = "true";
-        req.headers["x-save-mock-mock"] = response.responseHeaders["x-save-mock-mock"];
-        res.writeHead(response.statusCode, response.responseHeaders);
+        const headers = response.responseHeaders || {};
+        req.headers[HEADER_SAVE_MOCK_FILE] = headers[HEADER_SAVE_MOCK_FILE];
+
+        delete headers["content-length"];
+        res.writeHead(response.statusCode, {
+          ...headers,
+        });
         res.end(response.responseBody, "utf-8");
       } else {
         req.passThrough();

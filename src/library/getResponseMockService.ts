@@ -1,8 +1,8 @@
 import fs from "fs/promises";
 import path from "path";
 import { hashText } from "./hashText"
-import { ResponseSaveConfig } from "./parseResponseSaveConfig"
-import { mkdirSync } from "./utils";
+import { SaveMockConfiguration } from "./parseResponseSaveConfig"
+import { HEADER_SAVE_MOCK_FILE, mkdirSync } from "./utils";
 import { fileExists } from "./fileExists";
 
 type MockService = {
@@ -28,20 +28,31 @@ export type MockSaveResponse = {
   }
 }
 
-export function getResponseMockService(config: ResponseSaveConfig): MockService {
+function isMatch(match: string | string[], text: string) {
+  if (Array.isArray(match)) {
+    return match.some(type => text.includes(type));
+  }
+  if (typeof match === "string") {
+    try {
+      return new RegExp(match, "i").test(text);
+    } catch (ex) {
+      console.error(`[whistle.savemock] 不是有效的正则表达式: ${match}`);
+    }
+  }
+  return false;
+}
+
+export function getResponseMockService(config: SaveMockConfiguration): MockService {
   const mockService: MockService = {
     save: async (data: MockSaveResponse) => {
-      const meta = getMetaFileInfo(config.directory, config.mode, data.request);
+      const meta = getMetaFileInfo(config.directory, config.storage, data.request);
 
-      const contentType = ((data.response.headers || {})["content-type"] || "").split(";")[0].toLowerCase();
-      if (config.types && config.types.length > 0) {
-        const found = config.types.filter(type => contentType.includes(type));
-        if (found.length === 0) {
-          return;
-        }
+      const contentType = ((data.response.headers || {})["content-type"] || "").toLowerCase();
+      if (!isMatch(config.types, contentType)) {
+        return;
       }
 
-      const extName = CONTENT_TYPE_FILE_EXT_MAP[contentType] || "binary";
+      const extName = CONTENT_TYPE_FILE_EXT_MAP[contentType.split(";")[0]] || "binary";
       const bodyRawFile = path.join(meta.directory, meta.fileName + ".raw." + extName);
       const responseMetaFile = path.join(meta.directory, meta.fileName);
       fs.writeFile(responseMetaFile, JSON.stringify({
@@ -52,7 +63,7 @@ export function getResponseMockService(config: ResponseSaveConfig): MockService 
         resStatus: data.response.statusCode,
         resHeaders: data.response.headers,
         resBody: bodyRawFile,
-      }), { encoding: "utf-8" });
+      }, null, "  "), { encoding: "utf-8" });
       fs.writeFile(bodyRawFile, data.response.body || "", { "encoding": "utf-8" });
       return {
         key: responseMetaFile,
@@ -60,7 +71,7 @@ export function getResponseMockService(config: ResponseSaveConfig): MockService 
       }
     },
     read: async (request) => {
-      const { directory, fileName } = getMetaFileInfo(config.directory, config.mode, request);
+      const { directory, fileName } = getMetaFileInfo(config.directory, config.storage, request);
       const metaFilePath = path.join(directory, fileName);
       const metaFileExist = await fileExists(metaFilePath);
       if (!metaFileExist) {
@@ -78,13 +89,23 @@ export function getResponseMockService(config: ResponseSaveConfig): MockService 
       }
       const responseBody = await fs.readFile(fileContent.resBody);
 
-      delete fileContent.resHeaders["content-length"];
-      delete fileContent.resHeaders["connection"];
-      fileContent.resHeaders["x-save-mock-mock"] = metaFilePath; // "1";
+      const responseHeaders = fileContent.resHeaders || {};
+      const outputHeaders = Object.keys(responseHeaders)
+        .map(key => ({
+          key: key,
+          value: responseHeaders[key],
+        }))
+        .filter(kv => isMatch(config.responseHeaders, kv.key))
+        .reduce<Record<string, string>>((prev, next) => {
+          prev[next.key] = next.value;
+          return prev;
+        }, {})
+
+      outputHeaders[HEADER_SAVE_MOCK_FILE] = metaFilePath;
 
       return {
         statusCode: fileContent.resStatus,
-        responseHeaders: fileContent.resHeaders,
+        responseHeaders: outputHeaders,
         responseBody: responseBody,
       };
     }

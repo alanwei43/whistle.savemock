@@ -1,5 +1,6 @@
 import { parseResponseSaveConfig } from "./library/parseResponseSaveConfig";
 import { getResponseMockService, MockSaveResponse } from "./library/getResponseMockService";
+import { HEADER_SAVE_MOCK_FILE } from "./library/utils";
 
 /**
  * 如果获取请求的响应状态码、响应头、响应内容等信息，而不对请求做任何操作，可以用 resStatsServer。
@@ -7,7 +8,7 @@ import { getResponseMockService, MockSaveResponse } from "./library/getResponseM
 export default (server: Whistle.PluginServer, options: Whistle.PluginOptions) => {
   server.on('request', (req: Whistle.PluginRequest) => {
     const { originalReq, originalRes } = req;
-    const isFromMock = !!originalReq.headers["x-save-mock-mock"];
+    const isFromMock = !!originalReq.headers[HEADER_SAVE_MOCK_FILE];
     if (isFromMock) {
       return;
     }
@@ -16,21 +17,14 @@ export default (server: Whistle.PluginServer, options: Whistle.PluginOptions) =>
     if (!config) {
       return;
     }
-    if (config.operator && config.operator !== "save") {
+    if (config.mode === "mock") {
       return;
     }
     if (!config.directory) {
       console.warn("config.directory is required");
       return;
     }
-
-    // console.log('Value:', originalReq.ruleValue);
-    // console.log('URL:', originalReq.fullUrl);
-    // console.log('Method:', originalReq.method);
-    // console.log('Server IP', originalRes.serverIp);
-    // console.log('Status Code:', originalRes.statusCode);
-    // console.log('Response Headers:', originalReq.headers);
-    // get session data
+    
     req.getSession((reqSession) => {
       if (!reqSession) {
         return;

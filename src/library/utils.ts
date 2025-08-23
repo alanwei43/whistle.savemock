@@ -7,7 +7,7 @@ export function isJson(text: string) {
 
 export function isYaml(text: string) {
   const yaml = (text || "").split("\n").map(line => line.trim()).filter(line => line.length > 0);
-  return /^\w+: /.test(yaml[0]);
+  return /^\w+: ?/.test(yaml[0]);
 }
 
 let MKDIR_CACHE = new Map<string, boolean>();
@@ -26,3 +26,5 @@ export function mkdirSync(dir: string, force?: boolean) {
   }
   MKDIR_CACHE.set(dir, true);
 }
+
+export const HEADER_SAVE_MOCK_FILE = "x-save-mock-file";
