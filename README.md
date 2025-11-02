@@ -126,3 +126,13 @@ if( isMatch(config.types, responseContentType) ) { saveToLocal(); }
 
 if( isMatch(config.responseHeaders, responseHeaderName) ) { writeHeader(responseHeaderName, responseHeaderValue); }
 ```
+
+## 本地调试
+
+先在 whistle.savemock 项目执行以下命令: 
+
+```
+npm run ts:watch
+npm run lack:watch
+```
+  

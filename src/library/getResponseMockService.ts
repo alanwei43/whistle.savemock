@@ -4,6 +4,7 @@ import { hashText } from "./hashText"
 import { SaveMockConfiguration } from "./parseResponseSaveConfig"
 import { HEADER_SAVE_MOCK_FILE, mkdirSync } from "./utils";
 import { fileExists } from "./fileExists";
+import { sanitizeFileName } from "./sanitize-filename";
 
 type MockService = {
   save: (data: MockSaveResponse) => Promise<{ key: string, location: string }>
@@ -53,9 +54,8 @@ export function getResponseMockService(config: SaveMockConfiguration): MockServi
       }
 
       const extName = CONTENT_TYPE_FILE_EXT_MAP[contentType.split(";")[0]] || "binary";
-      const bodyRawFile = path.join(meta.directory, meta.fileName + ".raw." + extName);
-      const responseMetaFile = path.join(meta.directory, meta.fileName);
-      fs.writeFile(responseMetaFile, JSON.stringify({
+      const bodyRawFile = path.join(meta.info.dir, meta.info.name + ".resp." + extName);
+      fs.writeFile(meta.path, JSON.stringify({
         method: data.request.method,
         url: data.request.fullUrl,
         reqBody: data.request.body,
@@ -66,19 +66,18 @@ export function getResponseMockService(config: SaveMockConfiguration): MockServi
       }, null, "  "), { encoding: "utf-8" });
       fs.writeFile(bodyRawFile, data.response.body || "", { "encoding": "utf-8" });
       return {
-        key: responseMetaFile,
+        key: meta.path,
         location: bodyRawFile,
       }
     },
     read: async (request) => {
-      const { directory, fileName } = getMetaFileInfo(config.directory, config.storage, request);
-      const metaFilePath = path.join(directory, fileName);
-      const metaFileExist = await fileExists(metaFilePath);
+      const meta = getMetaFileInfo(config.directory, config.storage, request);
+      const metaFileExist = await fileExists(meta.path);
       if (!metaFileExist) {
         return null;
       }
 
-      const fileContent = JSON.parse(await fs.readFile(metaFilePath, { encoding: "utf-8" })) as {
+      const fileContent = JSON.parse(await fs.readFile(meta.path, { encoding: "utf-8" })) as {
         resStatus: number
         resHeaders: Record<string, string>
         resBody: string
@@ -101,7 +100,7 @@ export function getResponseMockService(config: SaveMockConfiguration): MockServi
           return prev;
         }, {})
 
-      outputHeaders[HEADER_SAVE_MOCK_FILE] = metaFilePath;
+      outputHeaders[HEADER_SAVE_MOCK_FILE] = fileContent.resBody;
 
       return {
         statusCode: fileContent.resStatus,
@@ -114,21 +113,28 @@ export function getResponseMockService(config: SaveMockConfiguration): MockServi
 }
 
 function getMetaFileInfo(baseDir: string, mode: "hash" | "path", request: MockSaveResponse["request"]) {
+  const metaFileExt = ".json";
   if (mode === "hash") {
     const requestKey: string[] = [request.method || "GET", request.fullUrl];
     const id = hashText(requestKey.join(":"));
+    const metaFullPath = path.join(baseDir, id + "meta" + metaFileExt);
     return {
-      directory: baseDir,
-      fileName: id + ".meta.json"
+      path: metaFullPath,
+      info: path.parse(metaFullPath)
     };
   }
   const url = new URL(request.fullUrl);
-  const directory = path.join(baseDir, url.host, url.pathname, encodeURIComponent(url.search))
+  const directory = path.join(baseDir, url.host, url.pathname);
   mkdirSync(directory);
 
+  const search = url.search ? url.search.substring(1) : "";
+  const metaFileName = [sanitizeFileName(search, { replacement: "" }) || "", "meta"]
+    .filter(data => !!data)
+    .join(".");
+  const fullPath = path.join(directory, metaFileName + metaFileExt);
   return {
-    directory: directory,
-    fileName: "meta.json",
+    path: fullPath,
+    info: path.parse(fullPath),
   };
 }
 

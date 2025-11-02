@@ -55,10 +55,10 @@ export function parseResponseSaveConfig(rules: string): SaveMockConfiguration | 
     return null;
   }
   if (!result.types) {
-    result.types = ["json"];
+    result.types = ["json", "js", "css", "javascript", "text"];
   }
   if (!result.storage) {
-    result.storage = "hash";
+    result.storage = "path";
   }
   if (!result.responseHeaders) {
     result.responseHeaders = "^(access-|x-)|^(cache-control|content-type)$";
