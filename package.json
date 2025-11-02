@@ -24,7 +24,8 @@
     "ts:build": "tsc",
     "lack:watch": "lack watch",
     "dev": "tsc -w",
-    "pub": "npm publish --registry https://registry.npmjs.org/"
+    "pub:login": "npm login --registry https://registry.npmjs.org/",
+    "pub:remote": "npm publish --registry https://registry.npmjs.org/"
   },
   "dependencies": {
     "yaml": "^2.8.1"
